@@ -5,5 +5,5 @@
   "description": "Entente: a browser game of alliances and betrayal on the 1901 map of Europe.",
   "engines": { "node": ">=18" },
   "scripts": { "test": "node tests/run.js" },
-  "dependencies": { "firebase-admin": "12.7.0" }
+  "dependencies": { "firebase-admin": "14.5.1" }
 }
