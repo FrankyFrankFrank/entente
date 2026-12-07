@@ -1,0 +1,66 @@
+rules_version = '2';
+// Entente security rules.
+// - Game boards and history are changed only by the server (/api/game), never by browsers.
+// - Each player can read and write only their own orders, and only for a seat they hold, in the current phase.
+// - Readiness flags ("submitted") are public, so everyone sees who is still writing.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function game(gid) { return get(/databases/$(database)/documents/games/$(gid)).data; }
+    function holdsSeat(gid, d) {
+      return d.by == request.auth.uid
+        && d.power in game(gid).seats
+        && game(gid).seats[d.power] == request.auth.uid
+        && d.phaseKey == game(gid).phaseKey
+        && game(gid).status == 'active';
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40;
+    }
+
+    match /games/{gid} {
+      allow read: if signedIn();
+      allow write: if false;
+
+      match /history/{hid} {
+        allow read: if signedIn();
+        allow write: if false;
+      }
+
+      match /orders/{oid} {
+        allow read: if signedIn() && resource.data.by == request.auth.uid;
+        allow create, update: if signedIn()
+          && oid == request.resource.data.phaseKey + '_' + request.resource.data.power
+          && holdsSeat(gid, request.resource.data)
+          && request.resource.data.keys().hasOnly(['phaseKey', 'power', 'by', 'at', 'orders', 'adj']);
+        allow delete: if false;
+      }
+
+      match /readiness/{rid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn()
+          && rid == request.resource.data.phaseKey + '_' + request.resource.data.power
+          && holdsSeat(gid, request.resource.data)
+          && request.resource.data.keys().hasOnly(['phaseKey', 'power', 'by', 'at', 'ready'])
+          && request.resource.data.ready is bool;
+        allow delete: if false;
+      }
+
+      match /press/{mid} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['text', 'from', 'uid', 'at'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 600
+          && request.resource.data.from is string && request.resource.data.from.size() <= 20;
+        allow update, delete: if false;
+      }
+    }
+  }
+}
