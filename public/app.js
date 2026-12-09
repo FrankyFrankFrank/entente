@@ -401,7 +401,8 @@ function setupZoom(svg){
 function render(){
   const top = h('header',{class:'top'},
     h('button',{class:'brand',onclick:()=>go(null),'aria-label':'All games'},'Entente', h('small',{},'a game of alliances')),
-    gid && game && game.name ? h('span',{class:'crumb'},'Game: ', h('b',{},game.name)) : null,
+    gid && game && game.name ? h('span',{class:'crumb'},'Game: ', h('b',{},game.name),
+      game.status!=='lobby' ? h('button',{class:'btn small ghost share','aria-label':'Copy game link',title:'Copy game link',onclick:copyGameLink},'Copy link') : null) : null,
     authState==='ready' ? h('span',{class:'acct'}, h('button',{class:'linkbtn',onclick:renameAsk,title:'Change your display name'}, me.name), h('button',{class:'linkbtn',onclick:()=>B.signOut()},'Sign out')) : null);
   let body;
   if (!booted) body = h('div',{class:'page'},h('p',{class:'empty'},'Loading…'));
@@ -488,7 +489,6 @@ function gamePage(){
   if (!mapEl) mapEl=buildMap();
   wrap.append(mapEl,
     h('div',{class:'mapctl'},
-      h('button',{class:'maplink','aria-label':'Copy game link',title:'Copy game link',onclick:copyGameLink},'Copy link'),
       h('button',{'aria-label':'Zoom in',title:'Zoom in',onclick:()=>zoomAt(1/1.35,vb.x+vb.w/2,vb.y+vb.h/2)},'+'),
       h('button',{'aria-label':'Zoom out',title:'Zoom out',onclick:()=>zoomAt(1.35,vb.x+vb.w/2,vb.y+vb.h/2)},'−'),
       h('button',{'aria-label':'Show whole map',title:'Show whole map',onclick:()=>{vb={x:0,y:0,w:GEO.W,h:GEO.H};applyVB();}},'⤢')));
