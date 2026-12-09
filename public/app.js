@@ -117,6 +117,32 @@ async function deleteGame(){ if (!confirm(`Delete “${game.name}” for everyon
 async function declareDraw(){ if (!confirm('End the game as a draw shared by every power still on the board?')) return; await api({action:'draw', gid}); }
 function writeError(e){ return e && e.code==='permission-denied' ? 'That didn’t save: this turn may have just ended, or your seat changed. Reload to see the latest.' : 'That didn’t save. Check your connection and try again.'; }
 function flash(m){ flashMsg=m; render(); setTimeout(()=>{ if(flashMsg===m){ flashMsg=null; render(); } }, 6000); }
+function gameLink(){ return `${location.href.split('#')[0]}#g-${gid}`; }
+async function copyText(text){
+  if (navigator.clipboard && typeof navigator.clipboard.writeText==='function'){
+    try { await navigator.clipboard.writeText(text); return; } catch (e) {}
+  }
+  const field=document.createElement('textarea');
+  field.value=text; field.setAttribute('readonly',''); field.style.position='fixed'; field.style.opacity='0';
+  document.body.append(field); field.select();
+  const copied=document.execCommand('copy');
+  field.remove();
+  if (!copied) throw new Error('Copy failed');
+}
+async function copyGameLink(e){
+  const button=e.currentTarget, label=button.textContent;
+  button.disabled=true;
+  try {
+    await copyText(gameLink());
+    button.textContent='Copied';
+    button.setAttribute('aria-label','Game link copied');
+    setTimeout(()=>{ if (!button.isConnected) return; button.textContent=label; button.setAttribute('aria-label','Copy game link'); },1800);
+  } catch (err) {
+    flash('Couldn’t copy the game link. Copy it from your browser’s address bar instead.');
+  } finally {
+    button.disabled=false;
+  }
+}
 
 function phaseType(){ return game && game.state ? game.state.type : null; }
 function draftFor(p){ if (!(p in draft)) draft[p] = phaseType()==='adjustments' ? [] : {}; return draft[p]; }
@@ -454,14 +480,18 @@ function lobbyPage(){
     isHost() ? h('div',{class:'submitrow'}, h('button',{class:'btn brass',disabled:n<2,onclick:startGame},'Start game'),
       h('span',{class:'status'}, n<2?'At least 2 players need seats.':`${n} player${n>1?'s':''} ready. Unclaimed powers will hold in place.`),
       h('button',{class:'btn small ghost',onclick:deleteGame},'Delete game')) : h('p',{class:'note'},'The person who created this game will start it once players have taken their seats.'),
-    h('p',{class:'note',style:'margin-top:24px'},'Invite friends by sending them this game’s link: ', h('code',{},location.href.split('#')[0]+'#g-'+gid), ' ', h('button',{class:'btn small ghost',onclick:e=>{ navigator.clipboard&&navigator.clipboard.writeText(location.href.split('#')[0]+'#g-'+gid).then(()=>{ e.target.textContent='Copied'; }); }},'Copy link')),
+    h('p',{class:'note',style:'margin-top:24px'},'Invite friends by sending them this game’s link: ', h('code',{},gameLink()), ' ', h('button',{class:'btn small ghost','aria-label':'Copy game link',onclick:copyGameLink},'Copy link')),
     rulesBlock());
 }
 function gamePage(){
   const wrap=h('div',{class:'mapwrap'});
   if (!mapEl) mapEl=buildMap();
   wrap.append(mapEl,
-    h('div',{class:'mapctl'}, h('button',{'aria-label':'Zoom in',onclick:()=>zoomAt(1/1.35,vb.x+vb.w/2,vb.y+vb.h/2)},'+'), h('button',{'aria-label':'Zoom out',onclick:()=>zoomAt(1.35,vb.x+vb.w/2,vb.y+vb.h/2)},'−'), h('button',{'aria-label':'Show whole map',onclick:()=>{vb={x:0,y:0,w:GEO.W,h:GEO.H};applyVB();}},'⤢')));
+    h('div',{class:'mapctl'},
+      h('button',{class:'maplink','aria-label':'Copy game link',title:'Copy game link',onclick:copyGameLink},'Copy link'),
+      h('button',{'aria-label':'Zoom in',title:'Zoom in',onclick:()=>zoomAt(1/1.35,vb.x+vb.w/2,vb.y+vb.h/2)},'+'),
+      h('button',{'aria-label':'Zoom out',title:'Zoom out',onclick:()=>zoomAt(1.35,vb.x+vb.w/2,vb.y+vb.h/2)},'−'),
+      h('button',{'aria-label':'Show whole map',title:'Show whole map',onclick:()=>{vb={x:0,y:0,w:GEO.W,h:GEO.H};applyVB();}},'⤢')));
   if (viewHist!=null){ const hh=history[viewHist];
     wrap.append(h('div',{class:'histbar'}, h('span',{},'Viewing ', h('b',{},cap(hh.label)), ' with the orders everyone gave.'), h('button',{class:'btn small',onclick:()=>{viewHist=null;render();}},'Back to now'))); }
   const side=h('aside',{class:'side','aria-label':'Orders and standings'}, phaseSec(), mySec(), powersSec(), lastSec(), histSec(), talkSec());
